@@ -1,0 +1,11 @@
+# 忽略Python虚拟环境文件夹
+venv/
+# 忽略__pycache__（Python编译缓存）
+__pycache__/
+# 忽略.pyc编译文件
+*.pyc
+# 忽略环境变量/配置文件（可选）
+.env
+.env.local
+# 忽略日志文件
+*.log

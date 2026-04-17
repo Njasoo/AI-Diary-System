@@ -1,5 +1,6 @@
 <template>
   <div class="dashboard-wrapper">
+    <!-- 第一部分：原有的趋势图和画像 -->
     <el-row :gutter="20">
       <!-- 1. 情感走势图 -->
       <el-col :span="15">
@@ -28,7 +29,6 @@
 
       <!-- 2. 预测与四维画像 -->
       <el-col :span="9">
-        <!-- 趋势预测 -->
         <el-card
           shadow="hover"
           header="🔮 智能行为预测"
@@ -47,35 +47,27 @@
           <el-empty v-else :image-size="40" description="暂无预测" />
         </el-card>
 
-        <!-- 四维画像展示区 -->
         <el-card
           shadow="hover"
           header="👤 用户四维数字化画像"
           v-loading="insightLoading"
         >
           <el-descriptions :column="1" border>
-            <!-- 维度 1: 思维模式 -->
             <el-descriptions-item label="🧠 思维模式">
               <span class="thinking-text">{{
                 thinkingHabits || "写几篇日记让我了解你..."
               }}</span>
             </el-descriptions-item>
-
-            <!-- 维度 2: 情感底色 (新增) -->
             <el-descriptions-item label="🎭 情感底色">
               <span class="thinking-text">{{
                 emotionalTone || "分析中..."
               }}</span>
             </el-descriptions-item>
-
-            <!-- 维度 3: 审美倾向 (新增) -->
             <el-descriptions-item label="🎨 审美倾向">
               <span class="thinking-text">{{
                 aestheticPreference || "分析中..."
               }}</span>
             </el-descriptions-item>
-
-            <!-- 维度 4: 行为模式 -->
             <el-descriptions-item label="🏃 核心行为">
               <div v-if="patterns.length > 0" class="tag-container">
                 <el-tag
@@ -92,6 +84,14 @@
         </el-card>
       </el-col>
     </el-row>
+
+    <!-- 【新增部分】：独立推荐模块 -->
+    <el-divider content-position="left">
+      <el-icon><MagicStick /></el-icon> AI 个性化生活指引
+    </el-divider>
+
+    <!-- 引入独立的推荐卡片组件 -->
+    <RecommendCards ref="recommendRef" />
   </div>
 </template>
 
@@ -99,9 +99,15 @@
 import { ref, onMounted, onUnmounted, nextTick } from "vue";
 import request from "../api/request";
 import * as echarts from "echarts";
+// 1. 引入新组件
+import RecommendCards from "./RecommendCards.vue";
+import { MagicStick } from "@element-plus/icons-vue";
 
 const chartRef = ref(null);
 let myChart = null;
+
+// 2. 定义推荐组件的引用
+const recommendRef = ref(null);
 
 const trendLoading = ref(false);
 const insightLoading = ref(false);
@@ -109,13 +115,17 @@ const hasTrendData = ref(false);
 const prediction = ref("");
 const advice = ref("");
 
-// 画像数据
 const thinkingHabits = ref("");
-const emotionalTone = ref(""); // 新增
-const aestheticPreference = ref(""); // 新增
+const emotionalTone = ref("");
+const aestheticPreference = ref("");
 const patterns = ref([]);
 
 const fetchData = async () => {
+  // --- 触发推荐组件的数据更新 (独立逻辑) ---
+  if (recommendRef.value) {
+    recommendRef.value.fetchRecommend();
+  }
+
   // --- 请求 1: 趋势数据 ---
   trendLoading.value = true;
   request
@@ -132,7 +142,7 @@ const fetchData = async () => {
     .catch((e) => console.error("趋势加载失败", e))
     .finally(() => (trendLoading.value = false));
 
-  // --- 请求 2: 画像洞察 (核心四维数据) ---
+  // --- 请求 2: 画像洞察 ---
   insightLoading.value = true;
   request
     .get("/api/diary/insight/")
@@ -140,8 +150,8 @@ const fetchData = async () => {
       if (res.data && res.data.persona_report) {
         const r = res.data.persona_report;
         thinkingHabits.value = r.thinking_habits || "";
-        emotionalTone.value = r.emotional_tone || ""; // 映射情感底色
-        aestheticPreference.value = r.aesthetic_preference || ""; // 映射审美倾向
+        emotionalTone.value = r.emotional_tone || "";
+        aestheticPreference.value = r.aesthetic_preference || "";
         patterns.value = r.behavior_patterns || [];
       }
     })
@@ -187,12 +197,10 @@ const renderChart = (data) => {
         symbolSize: 8,
         itemStyle: { color: "#409EFF" },
         lineStyle: { width: 3 },
-        // 使用固定半透明色块，避开渐变计算导致的报错
         areaStyle: { color: "rgba(64, 158, 255, 0.15)" },
       },
     ],
   };
-
   myChart.setOption(option, true);
 };
 
@@ -212,6 +220,7 @@ defineExpose({ fetchData });
 </script>
 
 <style scoped>
+/* 保持原有样式并增加间距 */
 .dashboard-wrapper {
   padding: 10px;
 }
@@ -234,9 +243,12 @@ defineExpose({ fetchData });
 .behavior-tag {
   border-radius: 4px;
 }
-/* 优化列表项高度 */
 :deep(.el-descriptions__label) {
   width: 100px;
   font-weight: bold;
+}
+/* 分割线样式 */
+.el-divider--horizontal {
+  margin: 30px 0 20px 0;
 }
 </style>

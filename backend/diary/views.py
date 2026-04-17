@@ -13,6 +13,7 @@ from .models import DiaryEntry, UserProfile
 from .ai_services import ai_processor
 from .vector_service import vector_db
 from .services import profile_service, weibo_service
+from .recommend_service import recommend_service
 
 
 class WeiboSyncView(APIView):
@@ -356,3 +357,13 @@ class DiaryChatView(APIView):
 
         except Exception as e:
             return Response({"error": f"系统内部错误: {str(e)}"}, status=500)
+
+
+class PersonalizedRecommendView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        recommendations = recommend_service.get_personalized_recommendations(
+            request.user
+        )
+        return Response({"recommendations": recommendations})

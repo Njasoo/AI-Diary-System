@@ -8,6 +8,7 @@ from .views import (
     SentimentTrendView,
     DiaryDetailView,
     WeiboSyncView,
+    PersonalizedRecommendView,
 )
 
 urlpatterns = [
@@ -19,4 +20,5 @@ urlpatterns = [
     path("trend/", SentimentTrendView.as_view(), name="sentiment_trend"),
     path("<int:pk>/", DiaryDetailView.as_view(), name="diary_detail"),
     path("weibo/sync/", WeiboSyncView.as_view(), name="weibo_sync"),
+    path("recommend/", PersonalizedRecommendView.as_view(), name="recommend"),
 ]

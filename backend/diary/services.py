@@ -105,7 +105,7 @@ class WeiboService:
         print(f"--- 开始同步微博 UID: {weibo_uid} ---")
 
         # 【配置】：务必在此填入您从浏览器抓取的最新 Cookie
-        WEIBO_COOKIE = "这里替换成您的完整Cookie"
+        WEIBO_COOKIE = "SCF=AiFi5e4icvE5QMeoDymvhK-77N5ms73_0DU8y0EbggIAxi3fyavcy3AhsK9yL9-OxJivftGerp2OX1lC7fucEEE.; SUB=_2A25E1KkNDeRhGeFG41oX-S_KyDmIHXVnq6TFrDV6PUJbktANLXfGkW1NeIaK50iilzQoCMzAMOR7kbi6SxiDaOSe; SUBP=0033WrSXqPxfM725Ws9jqgMF55529P9D9W5A5qBq.96V6Nn_BG9NMpAC5JpX5KMhUgL.FoMR1hnc1K2ce0-2dJLoIp7LxKML1KBLBKnLxKqL1hnLBoMN1hnRSo.pSoef; SSOLoginState=1775294813; ALF=1777886813; WEIBOCN_FROM=1110006030; MLOGIN=1; _T_WM=39202441837; XSRF-TOKEN=44bee2; mweibo_short_token=07221bddaa; M_WEIBOCN_PARAMS=luicode%3D10000011%26lfid%3D1076036560646233%26fid%3D1076036560646233%26uicode%3D10000011"
 
         headers = {
             "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 14_0 like Mac OS X)",

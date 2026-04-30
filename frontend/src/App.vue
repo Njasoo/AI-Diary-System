@@ -6,44 +6,58 @@
         <template #header><h3>🧠 智能行为日记系统</h3></template>
         <el-tabs v-model="authTab" stretch>
           <el-tab-pane label="登录" name="login">
-            <el-input
-              v-model="loginForm.username"
-              placeholder="用户名"
-              class="mb-2"
-            />
-            <el-input
-              v-model="loginForm.password"
-              type="password"
-              placeholder="密码"
-              class="mb-4"
-            />
-            <el-button
-              type="primary"
-              @click="handleLogin"
-              :loading="loading"
-              class="w-full"
-              >登录</el-button
+            <el-form
+              :model="loginForm"
+              label-position="top"
+              @submit.prevent="handleLogin"
             >
+              <el-input
+                v-model="loginForm.username"
+                placeholder="用户名"
+                class="mb-2"
+              />
+              <el-input
+                v-model="loginForm.password"
+                type="password"
+                placeholder="密码"
+                class="mb-4"
+                show-password
+              />
+              <el-button
+                type="primary"
+                @click="handleLogin"
+                :loading="loading"
+                class="w-full"
+                >登录</el-button
+              >
+            </el-form>
           </el-tab-pane>
           <el-tab-pane label="注册" name="register">
-            <el-input
-              v-model="registerForm.username"
-              placeholder="新用户名"
-              class="mb-2"
-            />
-            <el-input
-              v-model="registerForm.password"
-              type="password"
-              placeholder="设置密码"
-              class="mb-4"
-            />
-            <el-button
-              type="success"
-              @click="handleRegister"
-              :loading="loading"
-              class="w-full"
-              >提交注册</el-button
+            <el-form
+              :model="registerForm"
+              label-position="top"
+              @submit.prevent="handleRegister"
             >
+              <el-input
+                v-model="registerForm.username"
+                placeholder="新用户名"
+                class="mb-2"
+              />
+              <el-input
+                v-model="registerForm.password"
+                type="password"
+                placeholder="设置密码"
+                class="mb-4"
+                show-password
+              />
+              <el-button
+                type="success"
+                @click="handleRegister"
+                :loading="loading"
+                class="w-full"
+                >提交注册</el-button
+              >
+            </el-form>
           </el-tab-pane>
         </el-tabs>
       </el-card>
@@ -89,15 +103,17 @@
                     >存入记忆</el-button
                   >
 
-                  <el-divider>外部社交同步</el-divider>
+                  <el-divider>数据集成与分析</el-divider>
+
+                  <!-- 微博同步区 -->
                   <div class="weibo-sync-area">
                     <p class="text-xs text-gray-400 mb-2">
-                      输入微博 UID 同步动态作为日记样本
+                      同步微博动态作为日记样本
                     </p>
                     <div class="flex gap-2">
                       <el-input
                         v-model="weiboUid"
-                        placeholder="UID (如:1669879400)"
+                        placeholder="输入UID"
                         size="small"
                       />
                       <el-button
@@ -109,11 +125,37 @@
                       >
                     </div>
                   </div>
+
+                  <!-- 新增：事件深度复盘区 -->
+                  <div class="event-analysis-box">
+                    <p class="text-xs text-gray-400 mb-2">
+                      输入关键词（如“毕设”），生成事件深度复盘报告
+                    </p>
+                    <div class="flex gap-2">
+                      <el-input
+                        v-model="eventKeyword"
+                        placeholder="想要复盘的事件..."
+                        size="small"
+                        @keyup.enter="handleEventAnalysis"
+                      />
+                      <el-button
+                        type="danger"
+                        size="small"
+                        @click="handleEventAnalysis"
+                        :loading="analyzing"
+                        >生成报告</el-button
+                      >
+                    </div>
+                  </div>
                 </el-card>
               </el-col>
 
               <el-col :span="16">
                 <div class="diary-list">
+                  <el-empty
+                    v-if="diaryList.length === 0"
+                    description="暂无记录"
+                  />
                   <el-card
                     v-for="item in diaryList"
                     :key="item.id"
@@ -123,7 +165,6 @@
                     <div class="item-header">
                       <span class="text-bold">{{ item.date }}</span>
                       <div class="flex gap-2">
-                        <!-- 【修复点】：这里判断 item.source 的值 -->
                         <el-tag
                           :type="item.source === 'weibo' ? 'warning' : 'info'"
                           size="small"
@@ -188,6 +229,65 @@
           </el-tab-pane>
         </el-tabs>
       </el-main>
+
+      <!-- 新增：事件深度复盘报告弹窗 -->
+      <el-dialog
+        v-model="showEventDialog"
+        title="📑 个人行为事件复盘报告"
+        width="650px"
+        destroy-on-close
+        center
+      >
+        <div v-if="eventReport" class="report-container">
+          <div class="report-header">
+            <el-statistic
+              title="预计当前总进度"
+              :value="parseProgress(eventReport.progress)"
+            >
+              <template #suffix>%</template>
+            </el-statistic>
+          </div>
+
+          <h4 class="section-title">🚩 关键里程碑回顾</h4>
+          <el-timeline style="margin-top: 15px; padding-left: 10px">
+            <el-timeline-item
+              v-for="(node, idx) in eventReport.timeline"
+              :key="idx"
+              :timestamp="node.date"
+              color="#409EFF"
+              placement="top"
+            >
+              <el-card shadow="never" class="timeline-card">
+                {{ node.event || node }}
+              </el-card>
+            </el-timeline-item>
+          </el-timeline>
+
+          <el-divider />
+
+          <div class="report-section">
+            <div class="item-label">🎭 心理压力与情绪轨迹</div>
+            <p class="item-text">{{ eventReport.emotional_arc }}</p>
+          </div>
+
+          <div class="report-section">
+            <div class="item-label">🔄 态度演变分析</div>
+            <p class="item-text">{{ eventReport.attitude_shift }}</p>
+          </div>
+
+          <div class="prediction-highlight">
+            <div class="item-label" style="color: #67c23a">
+              ⏳ 完工预测与行动建议
+            </div>
+            <p class="item-text">{{ eventReport.prediction }}</p>
+          </div>
+        </div>
+        <template #footer>
+          <el-button type="primary" @click="showEventDialog = false"
+            >确 认</el-button
+          >
+        </template>
+      </el-dialog>
     </el-container>
   </el-config-provider>
 </template>
@@ -198,8 +298,9 @@ import request from "./api/request";
 import BehaviorDashboard from "./components/BehaviorDashboard.vue";
 import zhCn from "element-plus/dist/locale/zh-cn.mjs";
 import { ElMessage, ElMessageBox, ElLoading } from "element-plus";
-import { Delete, InfoFilled } from "@element-plus/icons-vue";
+import { Delete } from "@element-plus/icons-vue";
 
+// --- 状态控制 ---
 const isLoggedIn = ref(false),
   currentUser = ref(""),
   authTab = ref("login"),
@@ -209,13 +310,22 @@ const loginForm = ref({ username: "", password: "" }),
   registerForm = ref({ username: "", password: "" });
 const newContent = ref(""),
   diaryList = ref([]),
-  dashboardRef = ref(null),
-  weiboUid = ref(""),
+  dashboardRef = ref(null);
+const weiboUid = ref(""),
   syncing = ref(false);
-const chatQuery = ref(""),
-  chatScroll = ref(null),
-  chatHistory = ref([{ role: "ai", content: "你好！想聊聊哪段记忆？" }]);
 
+// --- 事件分析状态 ---
+const eventKeyword = ref("");
+const analyzing = ref(false);
+const showEventDialog = ref(false);
+const eventReport = ref(null);
+
+// --- 对话状态 ---
+const chatQuery = ref(""),
+  chatScroll = ref(null);
+const chatHistory = ref([{ role: "ai", content: "你好！想聊聊哪段记忆？" }]);
+
+// --- 身份与认证 ---
 const handleLogin = async () => {
   try {
     const res = await request.post("/api/token/", loginForm.value);
@@ -245,6 +355,7 @@ const handleLogout = () => {
   window.location.reload();
 };
 
+// --- 核心业务逻辑 ---
 const fetchDiaryList = async () => {
   const res = await request.get("/api/diary/list/");
   diaryList.value = res.data;
@@ -266,26 +377,40 @@ const saveDiary = async () => {
 const handleWeiboSync = async () => {
   if (!weiboUid.value) return;
   syncing.value = true;
-  // 增加一个提示，告诉用户过程较长
-  const load = ElLoading.service({
-    text: "正在抓取并由 AI 逐条建模中（约需 30-60 秒）...",
-  });
+  const load = ElLoading.service({ text: "正在抓取博文并进行 AI 建模..." });
   try {
     const res = await request.post("/api/diary/weibo/sync/", {
       weibo_uid: weiboUid.value,
     });
     ElMessage.success(res.data.message);
     await fetchDiaryList();
-    if (dashboardRef.value) dashboardRef.value.fetchData();
   } catch (err) {
-    // 处理超时报错提示
-    if (err.code === "ECONNABORTED") {
-      ElMessage.warning("同步时间较长，请稍后手动刷新列表查看结果");
-    } else {
-      ElMessage.error("同步失败，请检查网络或UID");
-    }
+    ElMessage.error("同步失败，请检查网络或UID");
   } finally {
     syncing.value = false;
+    load.close();
+  }
+};
+
+// --- 新增：处理事件复盘分析 ---
+const handleEventAnalysis = async () => {
+  if (!eventKeyword.value) return ElMessage.warning("请输入关键词");
+  analyzing.value = true;
+  const load = ElLoading.service({
+    text: `正在深度回溯关于“${eventKeyword.value}”的所有记忆点...`,
+  });
+  try {
+    const res = await request.post("/api/diary/event-analysis/", {
+      keyword: eventKeyword.value,
+    });
+    eventReport.value = res.data;
+    showEventDialog.value = true;
+  } catch (err) {
+    ElMessage.error(
+      err.response?.data?.error || "分析失败，请确认日记中有相关记录",
+    );
+  } finally {
+    analyzing.value = false;
     load.close();
   }
 };
@@ -315,6 +440,7 @@ const confirmDelete = (id) => {
     .catch(() => {});
 };
 
+// --- 辅助函数 ---
 const handleTabChange = (n) => {
   if (n === "analysis" && dashboardRef.value) dashboardRef.value.fetchData();
 };
@@ -327,6 +453,11 @@ const safeParse = (s) => {
 };
 const getSentColor = (s) =>
   s > 0.3 ? "success" : s < -0.3 ? "danger" : "info";
+const parseProgress = (str) => {
+  if (!str) return 0;
+  const num = str.toString().match(/\d+/);
+  return num ? parseInt(num[0]) : 0;
+};
 
 onMounted(() => {
   const token = localStorage.getItem("access_token");
@@ -344,7 +475,6 @@ body {
   margin: 0;
   padding: 0;
 }
-
 .login-page {
   height: 100vh;
   display: flex;
@@ -427,6 +557,58 @@ body {
   background: white;
   border: 1px solid #ddd;
 }
+
+/* 报告弹窗特有样式 */
+.event-analysis-box {
+  background: #fff5f5;
+  padding: 10px;
+  border: 1px dashed #f56c6c;
+  border-radius: 8px;
+  margin-top: 15px;
+}
+.report-container {
+  padding: 0 10px;
+}
+.report-header {
+  background: #f8f9fa;
+  padding: 15px;
+  border-radius: 8px;
+  text-align: center;
+  margin-bottom: 20px;
+}
+.section-title {
+  margin: 20px 0 10px 0;
+  color: #303133;
+}
+.report-section {
+  margin-bottom: 15px;
+}
+.item-label {
+  font-weight: bold;
+  color: #409eff;
+  margin-bottom: 5px;
+  display: block;
+  font-size: 14px;
+}
+.item-text {
+  color: #606266;
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0;
+}
+.prediction-highlight {
+  background: #f0f9eb;
+  padding: 12px;
+  border-radius: 6px;
+  border-left: 4px solid #67c23a;
+  margin-top: 15px;
+}
+.timeline-card {
+  padding: 8px;
+  background: #fdfdfd;
+  font-size: 13px;
+}
+
 .w-full {
   width: 100%;
 }

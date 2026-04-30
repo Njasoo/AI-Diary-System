@@ -14,6 +14,7 @@ from .ai_services import ai_processor
 from .vector_service import vector_db
 from .services import profile_service, weibo_service
 from .recommend_service import recommend_service
+from .event_service import event_service
 
 
 class WeiboSyncView(APIView):
@@ -367,3 +368,18 @@ class PersonalizedRecommendView(APIView):
             request.user
         )
         return Response({"recommendations": recommendations})
+
+
+class EventProgressView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        keyword = request.data.get("keyword")  # 用户想要分析的大事件，如“毕设”
+        if not keyword:
+            return Response({"error": "请输入要分析的事件关键词"}, status=400)
+
+        report = event_service.analyze_event_progress(request.user, keyword)
+        if not report:
+            return Response({"error": "无法根据现有记忆生成报告"}, status=404)
+
+        return Response(report)

@@ -5,7 +5,7 @@ import re
 # ================= 配置信息 =================
 API_URL = "http://127.0.0.1:8000/api/diary/save/"
 # 必须先在页面注册 luxun 账号并登录，从控制台 F12 的 Network 找一个请求，复制 Authorization 头的内容
-TOKEN = "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzczNTU2NzEzLCJpYXQiOjE3NzM0NzAzMTMsImp0aSI6IjkwNmM0MzgwNjI1NzRlOTZiZGI2MTJmYjIyZDdmYmUwIiwidXNlcl9pZCI6IjMifQ.SPaY_D9BQuJMdlfhgY1_J4hX9-znU9Blv_qhFcMjB0M"
+TOKEN = "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzc3NzIyNTg0LCJpYXQiOjE3Nzc2MzYxODQsImp0aSI6IjhmOTQ4NGM5NzZkZjQzMDJhYTVjMzBkNzQxNjFiNzk2IiwidXNlcl9pZCI6IjMifQ.D14n74BVgGGMoK-Elasz8WC_VXcs9mcRN5LhHAortRw"
 
 # 1931年正月（1月）的基础年份和月份
 YEAR = 1931

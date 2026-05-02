@@ -10,6 +10,7 @@ from .views import (
     WeiboSyncView,
     PersonalizedRecommendView,
     EventProgressView,
+    GraphExplorerView,
 )
 
 urlpatterns = [
@@ -23,4 +24,5 @@ urlpatterns = [
     path("weibo/sync/", WeiboSyncView.as_view(), name="weibo_sync"),
     path("recommend/", PersonalizedRecommendView.as_view(), name="recommend"),
     path("event-analysis/", EventProgressView.as_view(), name="event_analysis"),
+    path("graph-search/", GraphExplorerView.as_view(), name="graph_search"),
 ]

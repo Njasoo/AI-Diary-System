@@ -20,6 +20,7 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import request from "../api/request";
+import { MagicStick } from "@element-plus/icons-vue";
 
 const list = ref([]);
 

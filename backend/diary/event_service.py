@@ -1,68 +1,82 @@
 # backend/diary/event_service.py
+from django.db import models
 import json
 import re
 from .ai_services import ai_processor
 from .vector_service import vector_db
+from .models import GraphEdge, GraphNode
 
 
 class EventService:
     @staticmethod
     def analyze_event_progress(user, event_keyword):
         """
-        核心业务算法：事件全周期追踪与进度预测
+        升级版算法：基于知识图谱子图提取的事件复盘
         """
         try:
-            # 1. 深度检索：这次我们取 Top 15，为了拿够足够的时间线样本
-            results = vector_db.query_memory(
-                user_id=user.id, query_text=event_keyword, n_results=15
+            # --- 算法第一步：子图召回 (Subgraph Retrieval) ---
+            # 在图谱中寻找包含关键词的节点及其一度关联的所有边
+            related_nodes = GraphNode.objects.filter(
+                user=user, name__icontains=event_keyword
+            )
+            node_ids = related_nodes.values_list("id", flat=True)
+
+            # 抓取这些节点涉及的所有逻辑关系
+            edges = (
+                GraphEdge.objects.filter(user=user)
+                .filter(
+                    models.Q(source_id__in=node_ids) | models.Q(target_id__in=node_ids)
+                )
+                .order_by("timestamp")
             )
 
-            if not results["documents"][0]:
-                return None
-
-            # 2. 整理检索到的资料（按时间排序）
-            diaries = []
-            for i in range(len(results["documents"][0])):
-                diaries.append(
+            # 格式化图谱证据
+            graph_evidence = []
+            for edge in edges:
+                graph_evidence.append(
                     {
-                        "content": results["documents"][0][i],
-                        "date": results["metadatas"][0][i]["date"],
+                        "date": edge.timestamp.strftime("%Y-%m-%d"),
+                        "logic": f"{edge.source.name} --({edge.relation})--> {edge.target.name}",
                     }
                 )
-            # 按日期从小到大排序，形成时间轴
-            diaries.sort(key=lambda x: x["date"])
 
-            # 3. 构造专门针对“大事件分析”的 Prompt
+            # --- 算法第二步：向量召回原文 (Vector Retrieval) ---
+            # 依然保留 RAG，作为细节补充
+            vector_res = vector_db.query_memory(
+                user_id=user.id, query_text=event_keyword, n_results=10
+            )
+            text_context = vector_res["documents"][0] if vector_res["documents"] else []
+
+            # --- 算法第三步：知识融合推理 (Knowledge Fusion) ---
             event_prompt = f"""
-            你是一个资深的个人行为分析专家和项目管理专家。
-            请分析以下关于“{event_keyword}”的历史日记记录，生成一份深度的【事件分析报告】。
-            
-            【日记素材】：
-            {json.dumps(diaries, ensure_ascii=False)}
+            你是一个具备图谱推理能力的行为分析专家。
+            请分析关于“{event_keyword}”的【结构化图谱证据】和【日记原文】，生成复盘报告。
+
+            【图谱逻辑证据（核心依据）】：
+            {json.dumps(graph_evidence, ensure_ascii=False)}
+
+            【日记细节补充】：
+            {json.dumps(text_context, ensure_ascii=False)}
 
             【报告要求】：
-            1. 时间线梳理：明确该事件的起始日期，以及中间经历的几个关键里程碑。
-            2. 进度评估：以百分比(%)形式评估目前事情的进展程度。
-            3. 压力轨迹：描述作者在事情发展过程中，情绪、心理压力经历了什么变化？
-            4. 完工预测：预计还需多长时间或多少步骤可以结束。
-            5. 态度评估：作者对这件事情的态度是否发生过转变？（例如从兴奋到疲惫）。
-            
-            请以严格的 JSON 格式返回，包含字段：timeline (数组), progress (字符串), emotional_arc (字符串), prediction (字符串), attitude_shift (字符串)。
+            1. 时间线梳理：必须基于图谱证据中的日期，指出事件的起止和关键里程碑。
+            2. 进度评估：分析任务节点的完成情况，给出百分比进度。
+            3. 心理轨迹：观察“导致”和“感到”关系链，描述心理压力如何演变。
+            4. 态度转变：识别用户在不同阶段对“{event_keyword}”关联节点的态度变化。
+            5. 完工预测：给出预计结束的时间。
+
+            请以 JSON 格式返回：{{ "timeline": [], "progress": "", "emotional_arc": "", "prediction": "", "attitude_shift": "" }}
             """
 
-            # 4. 调用 AI 推理
             response = ai_processor.llm.invoke(
                 [("system", event_prompt), ("human", f"分析事件：{event_keyword}")]
             )
 
-            # 5. 解析结果
             clean_text = re.sub(
                 r"<think>.*?</think>", "", response.content, flags=re.DOTALL
             ).strip()
             json_match = re.search(r"\{.*\}", clean_text, re.DOTALL)
-            if json_match:
-                return json.loads(json_match.group())
-            return None
+            return json.loads(json_match.group()) if json_match else None
 
         except Exception as e:
             print(f"事件分析失败: {e}")

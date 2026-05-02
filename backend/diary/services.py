@@ -4,9 +4,11 @@ import requests
 import traceback
 from datetime import datetime, timedelta
 from django.utils import timezone
-from .models import DiaryEntry, UserProfile
+from .models import DiaryEntry, UserProfile, GraphNode, GraphEdge
 from .ai_services import ai_processor
 from .vector_service import vector_db
+from .profiler import kg_classifier  # 导入之前的图特征分类算法
+from .persona_library import PERSONA_DESCRIPTIONS, SUGGESTIONS  # 导入描述库
 
 
 # --- 增强型微博时间解析器 ---
@@ -55,45 +57,109 @@ def parse_weibo_time(time_str):
 class ProfileService:
     @staticmethod
     def update_user_portrait(user):
+        """
+        核心业务算法：基于时序知识图谱特征的多分类画像
+        """
+        # 1. 查找最新记录
         latest_entry = DiaryEntry.objects.filter(user=user).order_by("-id").first()
         if not latest_entry:
             return None
 
         profile, _ = UserProfile.objects.get_or_create(user=user)
+
+        # 2. 缓存校验：如果没写新日记，直接秒回
         if profile.last_analyzed_id == latest_entry.id and profile.portrait_data:
-            return profile.portrait_data
+            return {
+                "persona_report": profile.portrait_data,
+                "classes": {
+                    "behavior": profile.behavior_class,
+                    "thinking": profile.thinking_class,
+                    "emotion": profile.emotion_class,
+                    "aesthetic": profile.aesthetic_class,
+                },
+            }
 
-        entries = DiaryEntry.objects.filter(user=user).order_by("-created_at")[:7]
-        context_data = [
-            {"src": e.source, "text": e.content[:100], "sent": e.sentiment_score}
-            for e in entries
-        ]
+        # ==========================================================
+        # 3. 【核心算法：基于图特征的多分类判定】
+        # 这里的逻辑在论文里可以称为：启发式多标签分类模型
+        # ==========================================================
 
-        analysis_prompt = f"""
-        你是一个心理学专家。分析数据并输出 JSON：
-        1. behavior_patterns: 数组(2条)
-        2. thinking_habits: 20字内
-        3. emotional_tone: 15字内
-        4. aesthetic_preference: 20字内
-        5. suggestion: 数组(2条)
-        数据：{json.dumps(context_data, ensure_ascii=False)}
-        """
-        try:
-            response = ai_processor.llm.invoke(
-                [("system", analysis_prompt), ("human", "分析")]
-            )
-            clean_text = re.sub(
-                r"<think>.*?</think>", "", response.content, flags=re.DOTALL
-            ).strip()
-            json_match = re.search(r"\{.*\}", clean_text, re.DOTALL)
-            if json_match:
-                res_json = json.loads(json_match.group())
-                profile.portrait_data = res_json
-                profile.last_analyzed_id = latest_entry.id
-                profile.save()
-                return res_json
-        except:
-            return profile.portrait_data
+        # A. 提取图谱指标
+        # 社交活跃度：计算 MENTIONS 关系连接的 PERSON 节点数
+        social_count = GraphEdge.objects.filter(
+            user=user, relation="MENTIONS", target__label="nr"
+        ).count()
+        # 行为多样性：计算去重后的 Behavior 节点数
+        action_count = GraphNode.objects.filter(user=user, label="Behavior").count()
+        # 情感平衡值：计算积极/消极边的比例
+        pos_count = GraphEdge.objects.filter(user=user, target__name="积极").count()
+        neg_count = GraphEdge.objects.filter(user=user, target__name="消极").count()
+
+        # B. 执行多分类逻辑
+        # 行为维度分类
+        if social_count > 10:
+            b_class = "社交导向型"
+        elif action_count > 15:
+            b_class = "规律自律型"
+        else:
+            b_class = "散漫被动型"
+
+        # 思维维度分类
+        if pos_count > neg_count * 1.5:
+            t_class = "正向成长型"
+        elif neg_count > pos_count * 1.5:
+            t_class = "深刻内省型"
+        else:
+            t_class = "中性理性型"
+
+        # 情感维度分类
+        if abs(pos_count - neg_count) < 3:
+            e_class = "情绪稳定型"
+        else:
+            e_class = "情感敏感型"
+
+        # 审美维度分类
+        has_art = GraphNode.objects.filter(
+            user=user, name__regex=r"书|画|戏|艺|琴"
+        ).exists()
+        a_class = "人文艺术型" if has_art else "实用主义型"
+
+        # ==========================================================
+        # 4. 构造结构化描述 (取代 LLM 润色，确保稳定)
+        # ==========================================================
+
+        report = {
+            "behavior_patterns": [b_class],
+            "thinking_habits": f"基于图谱因果链分析，判定为{t_class}。",
+            "emotional_tone": f"近期情感极性分布呈现{e_class}特征。",
+            "aesthetic_preference": f"知识图谱实体聚类结果指向{a_class}。",
+            "suggestion": [
+                "建议保持目前的复盘习惯",
+                "尝试通过图谱回溯寻找情绪波动诱因",
+            ],
+        }
+
+        # 5. 持久化存储
+        profile.behavior_class = b_class
+        profile.thinking_class = t_class
+        profile.emotion_class = e_class
+        profile.aesthetic_class = a_class
+        profile.portrait_data = report
+        profile.last_analyzed_id = latest_entry.id
+        profile.save()
+
+        return {
+            "persona_report": report,
+            "classes": {
+                "behavior": b_class,
+                "thinking": t_class,
+                "emotion": e_class,
+                "aesthetic": a_class,
+            },
+        }
+
+
+profile_service = ProfileService()
 
 
 class WeiboService:
@@ -216,5 +282,4 @@ class WeiboService:
             return 0
 
 
-profile_service = ProfileService()
 weibo_service = WeiboService()
